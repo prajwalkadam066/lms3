@@ -1,57 +1,39 @@
 import express from 'express';
 import cors from 'cors';
-import mysql from 'mysql2/promise';
+import pkg from 'pg';
+const { Pool } = pkg;
 import { createServer } from "http";
 import { setupVite } from "./vite";
 
 const app = express();
 const server = createServer(app);
-const PORT = parseInt(process.env.PORT || '5013', 10);
+const PORT = parseInt(process.env.PORT || '5000', 10);
 
 // Middleware
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Database configuration for MySQL (XAMPP phpMyAdmin)
+// PostgreSQL database configuration
 const dbConfig = {
-  host: process.env.MYSQL_HOST || 'localhost',
-  port: parseInt(process.env.MYSQL_PORT || '3306', 10),
-  user: process.env.MYSQL_USER || 'root',
-  password: process.env.MYSQL_PASSWORD || '',
-  database: process.env.MYSQL_DATABASE || 'cybaemtechin_lms',
-  charset: 'utf8mb4',
-  connectTimeout: 10000,
+  connectionString: process.env.DATABASE_URL,
 };
 
-let db: mysql.Pool;
+let db: pkg.Pool;
 
 // Initialize database connection
 async function initDatabase() {
   try {
-    db = mysql.createPool({
-      host: dbConfig.host,
-      port: dbConfig.port,
-      user: dbConfig.user,
-      password: dbConfig.password,
-      database: dbConfig.database,
-      charset: dbConfig.charset,
-      connectionLimit: 10,
-      queueLimit: 0
-    });
+    db = new Pool(dbConfig);
 
     // Test the connection
-    const connection = await db.getConnection();
-    console.log('✅ Connected to MySQL database (phpMyAdmin)');
-    console.log(`   Host: ${dbConfig.host}:${dbConfig.port}`);
-    console.log(`   Database: ${dbConfig.database}`);
-    connection.release();
+    const client = await db.connect();
+    console.log('✅ Connected to PostgreSQL database');
+    console.log(`   Database: ${process.env.PGDATABASE}`);
+    client.release();
   } catch (error) {
     console.error('❌ Database connection failed:', error);
-    console.error(`   Host: ${dbConfig.host}:${dbConfig.port}`);
-    console.error(`   Database: ${dbConfig.database}`);
     console.warn('⚠️  Server will continue without database connection.');
-    console.warn('   Please start your MySQL server or configure database credentials.');
   }
 }
 
@@ -88,12 +70,12 @@ app.post('/lms/api/auth/login', async (req, res) => {
     }
 
     // Query user from database
-    const [rows] = await db.execute(
-      'SELECT * FROM users WHERE email = ? AND password = ?',
+    const result = await db.query(
+      'SELECT * FROM users WHERE email = $1 AND password = $2',
       [loginField, password]
     );
 
-    const users = rows as any[];
+    const users = result.rows;
     
     if (users.length === 0) {
       return res.status(401).json({ 
@@ -151,12 +133,12 @@ app.post('/api/auth/login', async (req, res) => {
 
     // Query user from database  
     console.log('🔍 Querying database for email:', loginField);
-    const [rows] = await db.execute(
-      'SELECT * FROM users WHERE email = ? AND password = ?',
+    const result = await db.query(
+      'SELECT * FROM users WHERE email = $1 AND password = $2',
       [loginField, password]
     );
 
-    const users = rows as any[];
+    const users = result.rows;
     
     if (users.length === 0) {
       return res.status(401).json({ 
@@ -209,13 +191,13 @@ app.get('/api/auth/me', async (req, res) => {
 // Licenses endpoints
 app.get('/api/licenses', async (req, res) => {
   try {
-    const [rows] = await db.execute(
+    const result = await db.query(
       'SELECT * FROM licenses ORDER BY created_at DESC'
     );
 
     res.json({
       success: true,
-      data: rows
+      data: result.rows
     });
   } catch (error) {
     console.error('Get licenses error:', error);
@@ -229,13 +211,13 @@ app.get('/api/licenses', async (req, res) => {
 // Clients endpoints
 app.get('/api/clients', async (req, res) => {
   try {
-    const [rows] = await db.execute(
+    const result = await db.query(
       'SELECT * FROM clients ORDER BY created_at DESC'
     );
 
     res.json({
       success: true,
-      data: rows
+      data: result.rows
     });
   } catch (error) {
     console.error('Get clients error:', error);
@@ -269,13 +251,13 @@ app.get('/lms/api/auth/me', async (req, res) => {
 
 app.get('/lms/api/licenses', async (req, res) => {
   try {
-    const [rows] = await db.execute(
+    const result = await db.query(
       'SELECT * FROM licenses ORDER BY created_at DESC'
     );
 
     res.json({
       success: true,
-      data: rows
+      data: result.rows
     });
   } catch (error) {
     console.error('Get licenses error:', error);
@@ -288,13 +270,13 @@ app.get('/lms/api/licenses', async (req, res) => {
 
 app.get('/lms/api/clients', async (req, res) => {
   try {
-    const [rows] = await db.execute(
+    const result = await db.query(
       'SELECT * FROM clients ORDER BY created_at DESC'
     );
 
     res.json({
       success: true,
-      data: rows
+      data: result.rows
     });
   } catch (error) {
     console.error('Get clients error:', error);
@@ -308,34 +290,36 @@ app.get('/lms/api/clients', async (req, res) => {
 app.get('/lms/api/dashboard/stats', async (req, res) => {
   try {
     // Get basic stats
-    const [totalLicensesResult] = await db.execute(
+    const totalLicensesResult = await db.query(
       'SELECT COUNT(*) as count FROM licenses'
     );
     
-    const [totalClientsResult] = await db.execute(
+    const totalClientsResult = await db.query(
       'SELECT COUNT(*) as count FROM clients'
     );
     
-    const [activeLicensesResult] = await db.execute(
-      'SELECT COUNT(*) as count FROM licenses WHERE status = "active"'
+    const activeLicensesResult = await db.query(
+      'SELECT COUNT(*) as count FROM licenses WHERE status = $1',
+      ['active']
     );
     
-    const [expiredLicensesResult] = await db.execute(
-      'SELECT COUNT(*) as count FROM licenses WHERE status = "expired"'
+    const expiredLicensesResult = await db.query(
+      'SELECT COUNT(*) as count FROM licenses WHERE status = $1',
+      ['expired']
     );
 
-    const totalLicenses = (totalLicensesResult as any[])[0];
-    const totalClients = (totalClientsResult as any[])[0];
-    const activeLicenses = (activeLicensesResult as any[])[0];
-    const expiredLicenses = (expiredLicensesResult as any[])[0];
+    const totalLicenses = totalLicensesResult.rows[0];
+    const totalClients = totalClientsResult.rows[0];
+    const activeLicenses = activeLicensesResult.rows[0];
+    const expiredLicenses = expiredLicensesResult.rows[0];
 
     res.json({
       success: true,
       data: {
-        totalLicenses: totalLicenses.count,
-        totalClients: totalClients.count,
-        activeLicenses: activeLicenses.count,
-        expiredLicenses: expiredLicenses.count
+        totalLicenses: parseInt(totalLicenses.count),
+        totalClients: parseInt(totalClients.count),
+        activeLicenses: parseInt(activeLicenses.count),
+        expiredLicenses: parseInt(expiredLicenses.count)
       }
     });
   } catch (error) {
@@ -351,34 +335,36 @@ app.get('/lms/api/dashboard/stats', async (req, res) => {
 app.get('/api/dashboard/stats', async (req, res) => {
   try {
     // Get basic stats
-    const [totalLicensesResult] = await db.execute(
+    const totalLicensesResult = await db.query(
       'SELECT COUNT(*) as count FROM licenses'
     );
     
-    const [totalClientsResult] = await db.execute(
+    const totalClientsResult = await db.query(
       'SELECT COUNT(*) as count FROM clients'
     );
     
-    const [activeLicensesResult] = await db.execute(
-      'SELECT COUNT(*) as count FROM licenses WHERE status = "active"'
+    const activeLicensesResult = await db.query(
+      'SELECT COUNT(*) as count FROM licenses WHERE status = $1',
+      ['active']
     );
     
-    const [expiredLicensesResult] = await db.execute(
-      'SELECT COUNT(*) as count FROM licenses WHERE status = "expired"'
+    const expiredLicensesResult = await db.query(
+      'SELECT COUNT(*) as count FROM licenses WHERE status = $1',
+      ['expired']
     );
 
-    const totalLicenses = (totalLicensesResult as any[])[0];
-    const totalClients = (totalClientsResult as any[])[0];
-    const activeLicenses = (activeLicensesResult as any[])[0];
-    const expiredLicenses = (expiredLicensesResult as any[])[0];
+    const totalLicenses = totalLicensesResult.rows[0];
+    const totalClients = totalClientsResult.rows[0];
+    const activeLicenses = activeLicensesResult.rows[0];
+    const expiredLicenses = expiredLicensesResult.rows[0];
 
     res.json({
       success: true,
       data: {
-        totalLicenses: totalLicenses.count,
-        totalClients: totalClients.count,
-        activeLicenses: activeLicenses.count,
-        expiredLicenses: expiredLicenses.count
+        totalLicenses: parseInt(totalLicenses.count),
+        totalClients: parseInt(totalClients.count),
+        activeLicenses: parseInt(activeLicenses.count),
+        expiredLicenses: parseInt(expiredLicenses.count)
       }
     });
   } catch (error) {

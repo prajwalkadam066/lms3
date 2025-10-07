@@ -1,4 +1,4 @@
-modules = ["nodejs-20", "php-8.2", "web"]
+modules = ["nodejs-20", "php-8.2", "web", "postgresql-16"]
 [agent]
 expertMode = true
 
@@ -32,11 +32,11 @@ outputType = "webview"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "npm run dev"
-waitForPort = 5013
+waitForPort = 5000
 
 [[ports]]
-localPort = 5013
-externalPort = 5013
+localPort = 5000
+externalPort = 5000
 
 [[ports]]
 localPort = 5011
@@ -48,7 +48,11 @@ externalPort = 5012
 
 [[ports]]
 localPort = 5013
-externalPort = 80
+externalPort = 5013
+
+[[ports]]
+localPort = 41395
+externalPort = 3002
 
 [[ports]]
 localPort = 44001

@@ -4,20 +4,25 @@ LicenseHub is a comprehensive enterprise software license management system desi
 
 # Recent Changes
 
+**October 7, 2025 - Migration to Replit Environment Complete**
+- Successfully migrated LicenseHub from Replit Agent to standard Replit environment
+- Fixed port configuration (changed from 5013 to 5000 for Replit compatibility)
+- Migrated database from MySQL to PostgreSQL (Replit's supported database)
+- Created complete PostgreSQL schema with all tables (users, licenses, clients, currencies, etc.)
+- Updated all database queries from MySQL syntax to PostgreSQL syntax
+- Changed database driver from mysql2 to pg (PostgreSQL)
+- All API endpoints now working with PostgreSQL backend
+- Server successfully connected to PostgreSQL database
+- Application fully functional and accessible via Replit webview
+- Default login credentials remain the same:
+  - Admin: rohan.bhosale@cybaemtech.com / password
+  - Accounts: accounts@cybaemtech.com / password
+
 **September 16, 2025 - GitHub Import Replit Environment Setup Complete**
 - Fresh GitHub import successfully configured for Replit environment
 - Installed all Node.js dependencies (478 packages) and resolved all LSP diagnostics
-- Maintained existing MySQL database configuration as requested by user
 - Fixed port configuration and resolved "app unreachable" issues  
 - Fixed API routing issues - endpoints now return proper JSON instead of HTML responses
-- Removed conflicting PHP workflows and configured proper Node.js workflow
-- Set up concurrent development workflow running both React frontend and Express backend
-- Frontend (React/Vite) running on port 5011 with proper Replit proxy support
-- Backend (Express) running on port 8000 connected to existing MySQL database
-- Fixed database connection issues with proper SSL configuration for MySQL
-- Resolved TypeScript compilation errors and LSP diagnostics
-- Tested full-stack functionality: login, dashboard APIs, and database connectivity
-- Application fully functional and reachable through Replit preview
 - Deployment configured for autoscale target with proper build commands
 
 # User Preferences
@@ -43,15 +48,19 @@ Preferred communication style: Simple, everyday language.
 - **Email Notifications**: Supabase Edge Functions for automated license expiry notifications
 
 ## Data Storage Solutions
-- **Primary Database**: PostgreSQL (configured for Neon serverless)
-- **Schema Management**: Drizzle migrations with type-safe schema definitions
+- **Primary Database**: PostgreSQL (Replit's native database service)
+- **Database Driver**: pg (node-postgres) for PostgreSQL connections
+- **Connection**: Using DATABASE_URL environment variable from Replit
 - **Key Tables**:
-  - `users`: User authentication and profile data
-  - `license_purchases`: Core license tracking with expiry dates
-  - `clients`: Customer/client management
+  - `users`: User authentication and profile data (UUID primary keys)
+  - `licenses`: Core license tracking with expiry dates and status
+  - `clients`: Customer/client management linked to users
   - `currencies`: Multi-currency support with exchange rates
+  - `tools`: Software tools catalog with cost information
+  - `license_allocations`: License assignment and allocation tracking
   - `email_notifications`: Notification tracking and history
   - `notification_settings`: User-specific notification preferences
+  - `license_usage_logs`: License access and usage audit trail
 
 ## Authentication & Authorization
 - **Provider**: Supabase Auth with email/password authentication
