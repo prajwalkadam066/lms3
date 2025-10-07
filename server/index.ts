@@ -4,6 +4,7 @@ import pkg from 'pg';
 const { Pool } = pkg;
 import { createServer } from "http";
 import { setupVite } from "./vite";
+import bcrypt from 'bcrypt';
 
 const app = express();
 const server = createServer(app);
@@ -71,8 +72,8 @@ app.post('/lms/api/auth/login', async (req, res) => {
 
     // Query user from database
     const result = await db.query(
-      'SELECT * FROM users WHERE email = $1 AND password = $2',
-      [loginField, password]
+      'SELECT * FROM users WHERE email = $1',
+      [loginField]
     );
 
     const users = result.rows;
@@ -85,6 +86,17 @@ app.post('/lms/api/auth/login', async (req, res) => {
     }
 
     const user = users[0];
+    
+    // Verify password using bcrypt
+    const passwordMatch = await bcrypt.compare(password, user.password);
+    
+    if (!passwordMatch) {
+      return res.status(401).json({ 
+        success: false, 
+        message: 'Invalid credentials' 
+      });
+    }
+
     res.json({
       success: true,
       message: 'Login successful',
@@ -134,13 +146,14 @@ app.post('/api/auth/login', async (req, res) => {
     // Query user from database  
     console.log('🔍 Querying database for email:', loginField);
     const result = await db.query(
-      'SELECT * FROM users WHERE email = $1 AND password = $2',
-      [loginField, password]
+      'SELECT * FROM users WHERE email = $1',
+      [loginField]
     );
 
     const users = result.rows;
     
     if (users.length === 0) {
+      console.log('❌ User not found');
       return res.status(401).json({ 
         success: false, 
         message: 'Invalid credentials' 
@@ -148,6 +161,20 @@ app.post('/api/auth/login', async (req, res) => {
     }
 
     const user = users[0];
+    
+    // Verify password using bcrypt
+    console.log('🔍 Verifying password...');
+    const passwordMatch = await bcrypt.compare(password, user.password);
+    
+    if (!passwordMatch) {
+      console.log('❌ Password mismatch');
+      return res.status(401).json({ 
+        success: false, 
+        message: 'Invalid credentials' 
+      });
+    }
+
+    console.log('✅ Login successful for user:', user.email);
     res.json({
       success: true,
       message: 'Login successful',
