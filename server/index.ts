@@ -8,7 +8,7 @@ import bcrypt from 'bcrypt';
 
 const app = express();
 const server = createServer(app);
-const PORT = parseInt(process.env.PORT || '5000', 10);
+const PORT = parseInt(process.env.PORT || '5013', 10);
 
 // Middleware
 app.use(cors());
